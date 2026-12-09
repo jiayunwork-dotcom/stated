@@ -4,9 +4,10 @@ import webpack from 'webpack';
 import nodeExternals from 'webpack-node-externals';
 import CopyPlugin from "copy-webpack-plugin";
 import path from "path";
+import { devtoolModuleFilenameTemplate } from './scripts/webpack-source-naming.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
+const __dirname = dirname(fileURLToPath(import.meta.url));
 
 export default {
 
@@ -21,24 +22,11 @@ export default {
         module: true, // Indicate that this is an ES module
         libraryTarget: 'module', // Use 'module' as the library target
         publicPath: '/', // Important for correct source map paths
-        // In sourcemap files, webpack generates sources with URLs like this: webpack://stated-js/dist/src/JsonPointer.ts
-        // Strangely, webpack's sourcemap loader itself cannot handle these 'webpack://' URLS that it generates for TS files.
-        // 3rd party lib trying to preserver Stated-js sourcemaps will fail with "Failed to parse source map: 'webpack://stated-js/dist/src/JsonPointer.ts' URL is not supported"
-        // However, i have this workaround - we just drop the webpack:// crap at the begining of the URL
-        devtoolModuleFilenameTemplate: info => {
-            let resourcePath = info.absoluteResourcePath;
-            const srcIndex = resourcePath.indexOf('/src/');
-            if (srcIndex !== -1) {
-                // Extract the part of the path from '/src/' onward
-                return resourcePath.substring(srcIndex);//path is now relative to, and inside 'dist' with no 'webpack:// cruft'
-            }
-            const node_modules_index = resourcePath.indexOf('/node_modules/');
-            if(node_modules_index !== -1){
-                return ".."+resourcePath.substring(node_modules_index);
-            }
-
-            return resourcePath;
-        }
+        // Source names stay relative to the project root so maps are identical
+        // across checkouts and never contain the build machine's absolute path.
+        // scripts/fix-source-maps.mjs rewrites the emitted maps to resolve
+        // against the files shipped inside dist/.
+        devtoolModuleFilenameTemplate,
 
     },
     experiments: {
@@ -90,6 +78,7 @@ export default {
                     },
                     noErrorOnMissing: true,
                 },
+                { from: 'stated.ts', to: 'stated.ts' },
             ],
         })
     ],
